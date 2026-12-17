@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Appointment System</title>
+<style>
+  /* ---------- Colors & basics (calm blue/teal on white) ---------- */
+  :root{--teal:#0f8b8d;--blue:#1f5f99;--bg:#f3f8fa;--ink:#17323f;--muted:#5d7380;--line:#dbe6eb;--red:#c0392b;--green:#1e8449}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",Arial,sans-serif;line-height:1.5}
+  h1{font-size:1.6rem;margin:0 0 4px}
+  h2{font-size:1.15rem;margin:0 0 12px;color:var(--blue)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .hidden{display:none!important}
+
+  /* ---------- Top bar (shown on dashboards only) ---------- */
+  .topbar{background:#fff;border-bottom:3px solid var(--teal);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 24px}
+  .brand{font-weight:700;color:var(--teal);font-size:1.1rem}
+  .who{color:var(--muted);font-size:.92rem}
+  main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+
+  /* ---------- Cards, tables, forms ---------- */
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:20px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.93rem}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{background:#eaf4f6;color:var(--blue)}
+  label{display:block;font-weight:600;font-size:.88rem;margin:10px 0 4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid #bcd0d8;border-radius:6px;font:inherit;background:#fff}
+  input:focus,select:focus,button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}
+
+  /* ---------- Buttons ---------- */
+  button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--teal);background:var(--teal);color:#fff;padding:8px 16px}
+  button:hover{filter:brightness(1.08)}
+  button.light{background:#fff;color:var(--teal)}
+  button.danger{background:#fff;color:var(--red);border-color:var(--red)}
+  button.small{padding:4px 10px;font-size:.85rem}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .between{justify-content:space-between}
+
+  /* ---------- Status badges & messages ---------- */
+  .badge{padding:2px 10px;border-radius:12px;font-size:.82rem;font-weight:600}
+  .Confirmed{background:#dff3e8;color:var(--green)}
+  .Cancelled{background:#fbe3e0;color:var(--red)}
+  .msg{padding:10px 14px;border-radius:6px;margin:12px 0;background:#dff3e8;color:var(--green);border:1px solid #b9e0c9}
+  .msg.err{background:#fbe3e0;color:var(--red);border-color:#f2c1bb}
+
+  /* ---------- Login ---------- */
+  .login-box{max-width:420px;margin:48px auto}
+  .login-box .brand{font-size:1.4rem;text-align:center;margin-bottom:4px}
+  .demo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+
+  /* ---------- Booking pieces ---------- */
+  .doctors{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .doc{text-align:left;background:#fff;color:var(--ink);border:2px solid var(--line);padding:12px}
+  .doc.sel{border-color:var(--teal);background:#eaf7f7}
+  .doc small{display:block;color:var(--muted)}
+  .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+  .slot{background:#fff;color:var(--blue);border:1px solid var(--blue);padding:8px;text-align:center}
+  .slot.sel{background:var(--blue);color:#fff}
+  .slot.taken{background:repeating-linear-gradient(45deg,#f1f1f1,#f1f1f1 6px,#e6e6e6 6px,#e6e6e6 12px);color:#888;border-color:#ccc}
+  .slot small{display:block;font-size:.75rem;font-weight:700;color:var(--red)}
+  .tabs{display:flex;gap:8px;margin-bottom:20px}
+  .tabs button{background:#fff;color:var(--teal)}
+  .tabs button.on{background:var(--teal);color:#fff}
+  .detail{background:#eaf7f7;border-left:4px solid var(--teal)}
+  @media (max-width:600px){.topbar{padding:10px 14px}.demo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ============ TOP BAR (hidden on the login page) ============ -->
+<header class="topbar hidden" id="topbar">
+  <span class="brand">Clinic Appointment System</span>
+  <span class="row"><span class="who" id="who"></span><button class="light small" onclick="logout()">Log out</button></span>
+</header>
+
+<main>
+
+<!-- ============ 1. LOGIN PAGE (FR5) ============ -->
+<section class="view" id="v-login">
+  <div class="login-box card">
+    <div class="brand">Clinic Appointment System</div>
+    <p class="sub" style="text-align:center">Log in to continue</p>
+    <form onsubmit="return formLogin(event)">
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="patient@clinic.com" required>
+      <label for="pass">Password</label>
+      <input id="pass" type="password" placeholder="123456" required>
+      <div id="loginMsg" class="msg err hidden"></div>
+      <p><button style="width:100%">Log in</button></p>
+    </form>
+    <p class="sub" style="margin:16px 0 0">Quick demo login</p>
+    <div class="demo">
+      <button class="light" onclick="login('patient')">Patient</button>
+      <button class="light" onclick="login('doctor')">Doctor</button>
+      <button class="light" onclick="login('receptionist')">Receptionist</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2a. PATIENT DASHBOARD (FR3, FR4) ============ -->
+<section class="view hidden" id="v-patient">
+  <div class="row between">
+    <div><h1>Patient Dashboard</h1><p class="sub">Your upcoming appointments</p></div>
+    <button onclick="openBooking()">Book Appointment</button>
+  </div>
+  <div id="pMsg" class="msg hidden"></div>
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>Doctor</th><th>Specialization</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="pRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 2b. PATIENT BOOK APPOINTMENT (FR2, NFR3: 3 steps) ============ -->
+<section class="view hidden" id="v-book">
+  <div class="row between">
+    <div><h1>Book Appointment</h1><p class="sub">Three simple steps: doctor, date and time, confirm</p></div>
+    <button class="light" onclick="show('v-patient')">Back to my appointments</button>
+  </div>
+  <div class="card"><h2>Step 1: Select a doctor</h2><div class="doctors" id="bDocs"></div></div>
+  <div class="card"><h2>Step 2: Pick a date and time</h2>
+    <label for="bDate">Date</label><select id="bDate" onchange="bk.time='';drawBookSlots()"></select>
+    <div class="slots" id="bSlots"></div>
+    <p class="sub" style="margin:10px 0 0">Striped slots are already reserved and cannot be selected.</p>
+  </div>
+  <div class="card"><h2>Step 3: Confirm</h2>
+    <p id="bSummary" class="sub">Select a doctor, date and time first.</p>
+    <button id="bConfirm" onclick="confirmBooking()" disabled>Confirm Booking</button>
+    <div id="bMsg" class="msg hidden"></div>
+  </div>
+</section>
+
+<!-- ============ 3. DOCTOR DASHBOARD (FR4) ============ -->
+<section class="view hidden" id="v-doctor">
+  <h1>Doctor Dashboard</h1><p class="sub">Your appointment schedule</p>
+  <div class="card table-wrap">
+    <h2>Appointment Schedule</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Time</th><th>Patient</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+  <div class="card detail hidden" id="dDetail"></div>
+</section>
+
+<!-- ============ 4. RECEPTIONIST DASHBOARD (FR1-FR4) ============ -->
+<section class="view hidden" id="v-reception">
+  <h1>Receptionist Dashboard</h1><p class="sub">Manage patients and appointments</p>
+  <div class="tabs">
+    <button id="tabP" class="on" onclick="rTab('p')">Patient Management</button>
+    <button id="tabA" onclick="rTab('a')">Appointment Management</button>
+  </div>
+
+  <!-- Patient Management -->
+  <div id="rPatients">
+    <div class="card">
+      <h2 id="pfTitle">Add New Patient</h2>
+      <form onsubmit="return savePatient(event)">
+        <div class="grid">
+          <div><label for="pfName">Full name</label><input id="pfName" required></div>
+          <div><label for="pfPhone">Phone</label><input id="pfPhone" required></div>
+          <div><label for="pfEmail">Email</label><input id="pfEmail" type="email" required></div>
+        </div>
+        <p class="row"><button id="pfBtn">Add Patient</button>
+          <button type="button" class="light hidden" id="pfCancel" onclick="resetPatientForm()">Cancel edit</button></p>
+      </form>
+      <div id="rpMsg" class="msg hidden"></div>
+    </div>
+    <div class="card table-wrap"><h2>Patients</h2>
+      <table><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Action</th></tr></thead>
+      <tbody id="rpRows"></tbody></table>
+    </div>
+  </div>
+
+  <!-- Appointment Management -->
+  <div id="rAppts" class="hidden">
+    <div class="card">
+      <h2>Book Appointment for a Patient</h2>
+      <div class="grid">
+        <div><label for="raPatient">Patient</label><select id="raPatient" onchange="ra.time='';drawRecSlots()"></select></div>
+        <div><label for="raDoctor">Doctor</label><select id="raDoctor" onchange="ra.time='';drawRecSlots()"></select></div>
+        <div><label for="raDate">Date</label><select id="raDate" onchange="ra.time='';drawRecSlots()"></select></div>
+      </div>
+      <div class="slots" id="raSlots"></div>
+      <p><button id="raBtn" onclick="recBook()" disabled>Book Appointment</button></p>
+      <div id="raMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="card hidden detail" id="rsBox">
+      <h2>Reschedule Appointment</h2>
+      <p id="rsInfo" class="sub"></p>
+      <label for="rsDate">New date</label><select id="rsDate" onchange="rs.time='';drawResSlots()"></select>
+      <div class="slots" id="rsSlots"></div>
+      <p class="row"><button id="rsBtn" onclick="saveReschedule()" disabled>Save New Time</button>
+        <button class="light" onclick="$('rsBox').classList.add('hidden')">Close</button></p>
+    </div>
+
+    <div class="card table-wrap"><h2>All Appointments</h2>
+      <table><thead><tr><th>Patient</th><th>Doctor</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="raRows"></tbody></table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* =====================================================
+   DUMMY DATA - lives only in memory (resets on refresh)
+   ===================================================== */
+const DOCTORS = [
+  { id: 1, name: "Dr. Karim Hassan",  spec: "Cardiology" },
+  { id: 2, name: "Dr. Salma Nabil",   spec: "Dermatology" },
+  { id: 3, name: "Dr. Omar Fathy",    spec: "Pediatrics" }
+];
+let patients = [
+  { id: 1, name: "Mona Ali",      phone: "0100 111 2233", email: "patient@clinic.com" },
+  { id: 2, name: "Youssef Adel",  phone: "0111 222 3344", email: "youssef.adel@mail.com" },
+  { id: 3, name: "Nour Ibrahim",  phone: "0122 333 4455", email: "nour.ibrahim@mail.com" }
+];
+let appointments = [
+  { id: 1, patientId: 1, doctorId: 1, date: "2026-12-20", time: "10:00", status: "Confirmed" },
+  { id: 2, patientId: 1, doctorId: 2, date: "2026-12-22", time: "11:30", status: "Confirmed" },
+  { id: 3, patientId: 2, doctorId: 1, date: "2026-12-20", time: "09:00", status: "Confirmed" },
+  { id: 4, patientId: 3, doctorId: 1, date: "2026-12-21", time: "12:00", status: "Confirmed" },
+  { id: 5, patientId: 2, doctorId: 2, date: "2026-12-20", time: "09:30", status: "Confirmed" },
+  { id: 6, patientId: 1, doctorId: 3, date: "2026-12-18", time: "14:00", status: "Cancelled" }
+];
+const SLOTS = ["09:00","09:30","10:00","10:30","11:00","11:30","12:00","12:30"];
+const DATES = ["2026-12-20","2026-12-21","2026-12-22","2026-12-23"];
+// Demo accounts: each role has one email (password for all is 123456)
+const USERS = {
+  patient:      { email: "patient@clinic.com",   name: "Mona Ali",          linkedId: 1 },   // linkedId = patient id
+  doctor:       { email: "doctor@clinic.com",    name: "Dr. Karim Hassan",  linkedId: 1 },   // linkedId = doctor id
+  receptionist: { email: "reception@clinic.com", name: "Hana Mostafa",      linkedId: 0 }
+};
+let current = null;          // the logged-in user (null = nobody)
+let nextApptId = 7, nextPatientId = 4;
+
+/* ---------- Small helper functions ---------- */
+const $ = id => document.getElementById(id);
+const doc = id => DOCTORS.find(d => d.id === id);
+const pat = id => patients.find(p => p.id === id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Show a short message inside a box (type "err" = red)
+function say(id, text, type) {
+  const box = $(id);
+  box.textContent = text;
+  box.className = "msg" + (type === "err" ? " err" : "");
+}
+
+// Show one screen, hide all the others
+function show(viewId) {
+  document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+  $(viewId).classList.remove("hidden");
+  window.scrollTo(0, 0);
+}
+
+// A slot is taken when another Confirmed appointment has the same doctor + date + time.
+// ignoreId lets an appointment keep its own slot while being rescheduled.
+function isTaken(doctorId, date, time, ignoreId) {
+  return appointments.some(a => a.doctorId === doctorId && a.date === date && a.time === time
+                                && a.status === "Confirmed" && a.id !== ignoreId);
+}
+
+// Draw the time-slot buttons. Reserved slots are striped and disabled (conflict prevention).
+function drawSlots(boxId, doctorId, date, selected, ignoreId, onPick) {
+  const box = $(boxId);
+  box.innerHTML = "";
+  if (!doctorId) { box.innerHTML = '<span class="sub">Select a doctor first.</span>'; return; }
+  SLOTS.forEach(t => {
+    const taken = isTaken(doctorId, date, t, ignoreId);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "slot" + (taken ? " taken" : "") + (t === selected ? " sel" : "");
+    b.innerHTML = t + (taken ? "<small>Already Reserved</small>" : "");
+    b.disabled = taken;
+    if (!taken) b.onclick = () => onPick(t);
+    box.appendChild(b);
+  });
+}
+
+// Fill a <select> with the available dates
+function fillDates(selectId) {
+  $(selectId).innerHTML = DATES.map(d => `<option>${d}</option>`).join("");
+}
+
+/* =====================================================
+   LOGIN / LOGOUT  (FR5)
+   ===================================================== */
+function login(role) {
+  current = { role: role, ...USERS[role] };
+  $("loginMsg").classList.add("hidden");
+  $("topbar").classList.remove("hidden");
+  $("who").textContent = current.name + " (" + role + ")";
+  if (role === "patient")      { renderPatient(); show("v-patient"); }
+  if (role === "doctor")       { renderDoctor();  show("v-doctor"); }
+  if (role === "receptionist") { renderReception(); rTab("p"); show("v-reception"); }
+}
+
+// Typed login: match the email + password against the demo accounts
+function formLogin(e) {
+  e.preventDefault();
+  const email = $("email").value.trim().toLowerCase();
+  const role = Object.keys(USERS).find(r => USERS[r].email === email);
+  if (role && $("pass").value === "123456") { login(role); }
+  else { say("loginMsg", "Wrong email or password. Try a demo button below.", "err"); }
+  return false;
+}
+
+function logout() {
+  current = null;
+  $("topbar").classList.add("hidden");
+  $("email").value = ""; $("pass").value = "";
+  show("v-login");
+}
+
+/* =====================================================
+   PATIENT: dashboard + cancel (FR3, FR4)
+   ===================================================== */
+function renderPatient() {
+  const mine = appointments.filter(a => a.patientId === current.linkedId);
+  $("pRows").innerHTML = mine.map(a => `
+    <tr><td>${doc(a.doctorId).name}</td><td>${doc(a.doctorId).spec}</td><td>${a.date}</td><td>${a.time}</td>
+    <td><span class="badge ${a.status}">${a.status}</span></td>
+    <td><button class="danger small" ${a.status === "Cancelled" ? "disabled" : ""} onclick="patientCancel(${a.id})">Cancel Appointment</button></td></tr>`).join("")
+    || '<tr><td colspan="6">You have no appointments yet.</td></tr>';
+}
+function patientCancel(id) {
+  appointments.find(a => a.id === id).status = "Cancelled";   // update the data...
+  renderPatient();                                            // ...then redraw the table
+  say("pMsg", "Your appointment was cancelled.");
+}
+
+/* =====================================================
+   PATIENT: book appointment in 3 steps (FR2, NFR3, NFR4)
+   ===================================================== */
+let bk = { doctor: null, time: "" };     // what the patient has chosen so far
+
+function openBooking() {
+  bk = { doctor: null, time: "" };
+  fillDates("bDate");
+  $("bMsg").className = "msg hidden";
+  drawBookDoctors(); drawBookSlots();
+  show("v-book");
+}
+function drawBookDoctors() {   // Step 1
+  $("bDocs").innerHTML = DOCTORS.map(d => `
+    <button type="button" class="doc ${bk.doctor === d.id ? "sel" : ""}" onclick="pickDoctor(${d.id})">
+      <strong>${d.name}</strong><small>${d.spec}</small></button>`).join("");
+}
+function pickDoctor(id) { bk.doctor = id; bk.time = ""; drawBookDoctors(); drawBookSlots(); }
+function drawBookSlots() {     // Step 2
+  drawSlots("bSlots", bk.doctor, $("bDate").value, bk.time, 0, t => { bk.time = t; drawBookSlots(); });
+  // Step 3: update the summary and enable the confirm button
+  const ready = bk.doctor && bk.time;
+  $("bSummary").textContent = ready
+    ? `${doc(bk.doctor).name} (${doc(bk.doctor).spec}) on ${$("bDate").value} at ${bk.time}`
+    : "Select a doctor, date and time first.";
+  $("bConfirm").disabled = !ready;
+}
+function confirmBooking() {    // Step 3
+  const date = $("bDate").value;
+  if (isTaken(bk.doctor, date, bk.time, 0)) { say("bMsg", "That slot was just reserved. Please choose another.", "err"); return; }
+  appointments.push({ id: nextApptId++, patientId: current.linkedId, doctorId: bk.doctor, date: date, time: bk.time, status: "Confirmed" });
+  say("bMsg", `Booking confirmed with ${doc(bk.doctor).name} on ${date} at ${bk.time}.`);
+  bk.time = ""; drawBookSlots(); renderPatient();
+}
+
+/* =====================================================
+   DOCTOR DASHBOARD (FR4)
+   ===================================================== */
+function renderDoctor() {
+  const mine = appointments.filter(a => a.doctorId === current.linkedId)
+                           .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
+  $("dRows").innerHTML = mine.map(a => `
+    <tr><td>${a.date}</td><td>${a.time}</td><td>${esc(pat(a.patientId).name)}</td>
+    <td><span class="badge ${a.status}">${a.status}</span></td>
+    <td><button class="light small" onclick="showPatientInfo(${a.id})">View Patient Information</button></td></tr>`).join("");
+  $("dDetail").classList.add("hidden");
+}
+function showPatientInfo(apptId) {
+  const a = appointments.find(x => x.id === apptId), p = pat(a.patientId);
+  $("dDetail").innerHTML = `<h2>Patient Information</h2>
+    <p><strong>Name:</strong> ${esc(p.name)}<br><strong>Phone:</strong> ${esc(p.phone)}<br><strong>Email:</strong> ${esc(p.email)}</p>
+    <p><strong>Appointment:</strong> ${a.date} at ${a.time} (${a.status})</p>`;
+  $("dDetail").classList.remove("hidden");
+}
+
+/* =====================================================
+   RECEPTIONIST: tabs + patient management (FR1)
+   ===================================================== */
+function rTab(which) {
+  $("rPatients").classList.toggle("hidden", which !== "p");
+  $("rAppts").classList.toggle("hidden", which !== "a");
+  $("tabP").className = which === "p" ? "on" : "";
+  $("tabA").className = which === "a" ? "on" : "";
+}
+let editingId = 0;   // 0 = adding a new patient, otherwise the id being edited
+
+function renderReception() {
+  renderPatientTable(); fillRecepForms(); renderApptTable(); resetPatientForm();
+}
+function renderPatientTable() {
+  $("rpRows").innerHTML = patients.map(p => `
+    <tr><td>${p.id}</td><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc(p.email)}</td>
+    <td><button class="light small" onclick="editPatient(${p.id})">Update</button></td></tr>`).join("");
+}
+function savePatient(e) {      // used for both "Add" and "Update"
+  e.preventDefault();
+  const data = { name: $("pfName").value.trim(), phone: $("pfPhone").value.trim(), email: $("pfEmail").value.trim() };
+  if (editingId) { Object.assign(pat(editingId), data); say("rpMsg", "Patient information updated."); }
+  else { patients.push({ id: nextPatientId++, ...data }); say("rpMsg", "New patient added."); }
+  resetPatientForm(); renderPatientTable(); fillRecepForms(); renderApptTable();
+  return false;
+}
+function editPatient(id) {     // load the patient into the form
+  const p = pat(id); editingId = id;
+  $("pfName").value = p.name; $("pfPhone").value = p.phone; $("pfEmail").value = p.email;
+  $("pfTitle").textContent = "Update Patient Information";
+  $("pfBtn").textContent = "Save Changes";
+  $("pfCancel").classList.remove("hidden");
+  $("rpMsg").className = "msg hidden";
+}
+function resetPatientForm() {
+  editingId = 0;
+  ["pfName","pfPhone","pfEmail"].forEach(i => $(i).value = "");
+  $("pfTitle").textContent = "Add New Patient";
+  $("pfBtn").textContent = "Add Patient";
+  $("pfCancel").classList.add("hidden");
+}
+
+/* =====================================================
+   RECEPTIONIST: appointment management (FR2, FR3, FR4)
+   ===================================================== */
+let ra = { time: "" };       // slot chosen in the receptionist booking form
+let rs = { id: 0, time: "" };// appointment being rescheduled
+
+function fillRecepForms() {
+  $("raPatient").innerHTML = patients.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  $("raDoctor").innerHTML = DOCTORS.map(d => `<option value="${d.id}">${d.name} - ${d.spec}</option>`).join("");
+  fillDates("raDate"); ra.time = ""; drawRecSlots();
+}
+function drawRecSlots() {
+  drawSlots("raSlots", +$("raDoctor").value, $("raDate").value, ra.time, 0, t => { ra.time = t; drawRecSlots(); });
+  $("raBtn").disabled = !ra.time;
+}
+function recBook() {
+  const d = +$("raDoctor").value, date = $("raDate").value;
+  if (isTaken(d, date, ra.time, 0)) { say("raMsg", "That slot is already reserved.", "err"); return; }
+  appointments.push({ id: nextApptId++, patientId: +$("raPatient").value, doctorId: d, date: date, time: ra.time, status: "Confirmed" });
+  say("raMsg", "Appointment booked successfully.");
+  ra.time = ""; drawRecSlots(); renderApptTable();
+}
+function renderApptTable() {
+  $("raRows").innerHTML = appointments.map(a => {
+    const off = a.status === "Cancelled" ? "disabled" : "";
+    return `<tr><td>${esc(pat(a.patientId).name)}</td><td>${doc(a.doctorId).name}</td><td>${a.date}</td><td>${a.time}</td>
+      <td><span class="badge ${a.status}">${a.status}</span></td>
+      <td class="row"><button class="light small" ${off} onclick="openReschedule(${a.id})">Reschedule</button>
+      <button class="danger small" ${off} onclick="recCancel(${a.id})">Cancel</button></td></tr>`;
+  }).join("");
+}
+function recCancel(id) {
+  appointments.find(a => a.id === id).status = "Cancelled";
+  $("rsBox").classList.add("hidden");
+  renderApptTable(); say("raMsg", "Appointment cancelled.");
+}
+function openReschedule(id) {
+  const a = appointments.find(x => x.id === id);
+  rs = { id: id, time: "" };
+  fillDates("rsDate"); $("rsDate").value = a.date;
+  $("rsInfo").textContent = `${pat(a.patientId).name} with ${doc(a.doctorId).name}. Currently ${a.date} at ${a.time}.`;
+  drawResSlots();
+  $("rsBox").classList.remove("hidden");
+  $("rsBox").scrollIntoView({ behavior: "smooth" });
+}
+function drawResSlots() {
+  const a = appointments.find(x => x.id === rs.id);
+  drawSlots("rsSlots", a.doctorId, $("rsDate").value, rs.time, a.id, t => { rs.time = t; drawResSlots(); });
+  $("rsBtn").disabled = !rs.time;
+}
+function saveReschedule() {
+  const a = appointments.find(x => x.id === rs.id);
+  a.date = $("rsDate").value; a.time = rs.time;
+  $("rsBox").classList.add("hidden");
+  renderApptTable(); say("raMsg", `Appointment rescheduled to ${a.date} at ${a.time}.`);
+}
+</script>
+</body>
+</html>
